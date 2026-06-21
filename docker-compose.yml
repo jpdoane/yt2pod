@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    user: "1000:1000"
+    env_file: .env
+    volumes:
+      # Mount the media/data directory into the container at the same path
+      - /mnt/yt2pod:/mnt/yt2pod
+    ports:
+      # Bind only to localhost — Caddy (on the host) proxies to this port.
+      # Never expose this port directly to the internet.
+      - "127.0.0.1:8000:8000"

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>yt2pod — Downloading…</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 2rem 1.75rem;
+      width: 100%;
+      max-width: 520px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      background: #1e3a5f;
+      color: #93c5fd;
+    }
+    h2 { font-size: 1.2rem; color: #f8fafc; margin-bottom: 0.4rem; }
+    .url {
+      font-size: 0.78rem;
+      color: #64748b;
+      word-break: break-all;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Progress bar */
+    .bar-wrap {
+      background: #0f172a;
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+      margin-bottom: 0.6rem;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #6366f1;
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+    .bar-fill.indeterminate {
+      width: 40%;
+      animation: slide 1.4s ease-in-out infinite;
+    }
+    @keyframes slide {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 1.25rem;
+      min-height: 1.1em;
+    }
+    #status-line { color: #cbd5e1; font-size: 0.9rem; margin-bottom: 1rem; }
+
+    /* Error state */
+    .error-box {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.75rem;
+      background: #450a0a;
+      border: 1px solid #7f1d1d;
+      border-radius: 6px;
+      color: #fca5a5;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    a.btn {
+      display: inline-block;
+      margin-top: 1.25rem;
+      padding: 0.55rem 1.1rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      text-decoration: none;
+      background: #6366f1;
+      color: #fff;
+      transition: background 0.15s;
+    }
+    a.btn:hover { background: #4f46e5; }
+    .back { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge" id="badge">In progress</span>
+    <h2 id="heading">Downloading…</h2>
+    <p class="url">{{ url }}</p>
+
+    <p id="status-line">Starting…</p>
+
+    <div class="bar-wrap">
+      <div class="bar-fill indeterminate" id="bar"></div>
+    </div>
+    <div class="meta-row">
+      <span id="speed"></span>
+      <span id="eta"></span>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+    <div class="back"><a class="btn" href="/">Back</a></div>
+  </div>
+
+  <script>
+    const JOB_ID = "{{ job_id }}";
+    const POLL_MS = 2000;
+
+    const bar      = document.getElementById("bar");
+    const badge    = document.getElementById("badge");
+    const heading  = document.getElementById("heading");
+    const statusEl = document.getElementById("status-line");
+    const speedEl  = document.getElementById("speed");
+    const etaEl    = document.getElementById("eta");
+    const errorBox = document.getElementById("error-box");
+    const backDiv  = document.querySelector(".back");
+
+    function setProgress(pct) {
+      bar.classList.remove("indeterminate");
+      bar.style.width = pct + "%";
+    }
+
+    async function poll() {
+      let data;
+      try {
+        const res = await fetch(`/api/job/${JOB_ID}`, { credentials: "same-origin" });
+        data = await res.json();
+      } catch (e) {
+        setTimeout(poll, POLL_MS);
+        return;
+      }
+
+      statusEl.textContent = data.status_line || "Working…";
+      speedEl.textContent  = data.speed ? data.speed : "";
+      etaEl.textContent    = data.eta   ? "ETA " + data.eta : "";
+
+      if (data.progress > 0) setProgress(data.progress);
+
+      if (data.state === "done") {
+        setProgress(100);
+        badge.textContent      = "Complete";
+        badge.style.background = "#14532d";
+        badge.style.color      = "#86efac";
+        heading.textContent    = "Download complete";
+        statusEl.textContent   = data.episode ? `"${data.episode.title}" is ready.` : "Done.";
+        speedEl.textContent    = "";
+        etaEl.textContent      = "";
+
+        // Redirect to status page after a short pause
+        const ep   = data.episode || {};
+        const feed = data.feed_url || "";
+        const params = new URLSearchParams({
+          success:  "true",
+          message:  ep.title ? `"${ep.title}" was downloaded successfully.` : "Download complete.",
+          title:    ep.title    || "",
+          ep_url:   ep.url      || "",
+          filename: ep.filename || "",
+          duration: ep.duration || 0,
+          feed_url: feed,
+        });
+        setTimeout(() => { window.location = "/status?" + params.toString(); }, 1200);
+        return;
+      }
+
+      if (data.state === "error") {
+        badge.textContent      = "Error";
+        badge.style.background = "#450a0a";
+        badge.style.color      = "#fca5a5";
+        heading.textContent    = "Download failed";
+        statusEl.textContent   = "An error occurred.";
+        speedEl.textContent    = "";
+        etaEl.textContent      = "";
+        errorBox.style.display = "block";
+        errorBox.textContent   = data.error || "Unknown error.";
+        backDiv.style.display  = "block";
+        return;  // stop polling
+      }
+
+      setTimeout(poll, POLL_MS);
+    }
+
+    poll();
+  </script>
+</body>
+</html>

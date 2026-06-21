@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>yt2pod — {{ "Success" if success else "Error" }}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 2rem 1.75rem;
+      width: 100%;
+      max-width: 520px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+    .badge.ok { background: #14532d; color: #86efac; }
+    .badge.err { background: #450a0a; color: #fca5a5; }
+    h2 { font-size: 1.2rem; color: #f8fafc; margin-bottom: 0.5rem; }
+    p.msg { color: #94a3b8; font-size: 0.9rem; margin-bottom: 1.5rem; line-height: 1.5; word-break: break-word; }
+
+    .meta { margin-bottom: 1.5rem; }
+    .meta dt { font-size: 0.78rem; color: #64748b; margin-bottom: 0.1rem; }
+    .meta dd { font-size: 0.9rem; color: #cbd5e1; margin-bottom: 0.75rem; }
+    .meta dd a { color: #818cf8; text-decoration: none; }
+    .meta dd a:hover { text-decoration: underline; }
+
+    .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    a.btn {
+      padding: 0.55rem 1.1rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    a.btn-primary { background: #6366f1; color: #fff; }
+    a.btn-primary:hover { background: #4f46e5; }
+    a.btn-secondary { background: #1e3a5f; color: #93c5fd; }
+    a.btn-secondary:hover { background: #1e40af; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    {% if success %}
+    <span class="badge ok">Success</span>
+    <h2>Download complete</h2>
+    <p class="msg">{{ message }}</p>
+
+    {% if episode %}
+    <dl class="meta">
+      <dt>Title</dt>
+      <dd>{{ episode.title }}</dd>
+      <dt>File</dt>
+      <dd><a href="{{ episode.url }}" target="_blank">{{ episode.filename }}</a></dd>
+      {% if episode.duration %}
+      <dt>Duration</dt>
+      <dd>{{ "%d:%02d:%02d" | format(episode.duration // 3600, (episode.duration % 3600) // 60, episode.duration % 60) }}</dd>
+      {% endif %}
+      <dt>RSS feed</dt>
+      <dd><a href="{{ feed_url }}" target="_blank">{{ feed_url }}</a></dd>
+    </dl>
+    {% endif %}
+
+    <div class="actions">
+      <a class="btn btn-primary" href="/">Download another</a>
+      <a class="btn btn-secondary" href="{{ feed_url }}" target="_blank">Open feed</a>
+    </div>
+
+    {% else %}
+    <span class="badge err">Error</span>
+    <h2>Download failed</h2>
+    <p class="msg">{{ message }}</p>
+    <div class="actions">
+      <a class="btn btn-primary" href="/">Try again</a>
+    </div>
+    {% endif %}
+  </div>
+</body>
+</html>

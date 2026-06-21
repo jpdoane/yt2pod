@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>yt2pod — {{ podcast_title }}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 720px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 2rem;
+    }
+    h1 { font-size: 1.6rem; color: #f8fafc; }
+    a.logout { font-size: 0.85rem; color: #94a3b8; text-decoration: none; }
+    a.logout:hover { color: #e2e8f0; }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.75rem;
+      margin-bottom: 1.5rem;
+    }
+    h2 { font-size: 1rem; color: #cbd5e1; margin-bottom: 1rem; }
+
+    /* Download form */
+    .input-row { display: flex; gap: 0.5rem; }
+    input[type="url"] {
+      flex: 1;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #f1f5f9;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="url"]:focus { border-color: #6366f1; }
+    .btn-primary {
+      padding: 0.6rem 1.2rem;
+      background: #6366f1;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn-primary:hover { background: #4f46e5; }
+
+    .feed-link {
+      margin-top: 1rem;
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+    .feed-link a { color: #818cf8; text-decoration: none; }
+    .feed-link a:hover { text-decoration: underline; }
+
+    /* Episode list */
+    .episode-list { list-style: none; }
+    .episode-item {
+      padding: 0.9rem 0;
+      border-bottom: 1px solid #0f172a;
+    }
+    .episode-item:last-child { border-bottom: none; }
+
+    .ep-main {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .ep-title {
+      flex: 1;
+      font-size: 0.95rem;
+      color: #e2e8f0;
+      word-break: break-word;
+    }
+    .ep-mp3 { font-size: 0.8rem; color: #818cf8; text-decoration: none; flex-shrink: 0; }
+    .ep-mp3:hover { text-decoration: underline; }
+
+    /* Controls row */
+    .ep-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .ep-date-label { font-size: 0.78rem; color: #64748b; }
+    input[type="date"] {
+      padding: 0.3rem 0.5rem;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      background: #0f172a;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="date"]:focus { border-color: #6366f1; }
+
+    .btn-sm {
+      padding: 0.28rem 0.7rem;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn-set-now {
+      background: #1e3a5f;
+      color: #93c5fd;
+    }
+    .btn-set-now:hover { background: #1e40af; }
+    .btn-set-date {
+      background: #1e3a5f;
+      color: #93c5fd;
+    }
+    .btn-set-date:hover { background: #1e40af; }
+    .btn-delete {
+      background: #450a0a;
+      color: #fca5a5;
+      margin-left: auto;
+    }
+    .btn-delete:hover { background: #7f1d1d; }
+    .btn-sm:disabled { opacity: 0.45; cursor: default; }
+
+    .ep-feedback {
+      font-size: 0.75rem;
+      margin-left: 0.25rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+      color: #86efac;
+    }
+    .ep-feedback.visible { opacity: 1; }
+    .ep-feedback.err { color: #fca5a5; }
+
+    .empty { color: #64748b; font-size: 0.9rem; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.65rem 1.25rem;
+      font-size: 0.9rem;
+      color: #e2e8f0;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>yt2pod</h1>
+      <a class="logout" href="/logout">Sign out</a>
+    </header>
+
+    <!-- Download form -->
+    <div class="card">
+      <h2>Download audio from a URL</h2>
+      <form method="post" action="/submit">
+        <div class="input-row">
+          <input type="url" name="url" placeholder="https://www.youtube.com/watch?v=..." required autofocus>
+          <button type="submit" class="btn-primary">Download</button>
+        </div>
+      </form>
+      <p class="feed-link">
+        Podcast RSS feed:
+        <a href="{{ feed_url }}" target="_blank">{{ feed_url }}</a>
+      </p>
+    </div>
+
+    <!-- Episode list -->
+    <div class="card">
+      <h2>Episodes (<span id="ep-count">{{ episodes | length }}</span>)</h2>
+      {% if episodes %}
+      <ul class="episode-list" id="episode-list">
+        {% for ep in episodes %}
+        <li class="episode-item" id="ep-{{ ep.id }}" data-id="{{ ep.id }}">
+          <div class="ep-main">
+            <span class="ep-title">{{ ep.title }}</span>
+            <a class="ep-mp3" href="{{ ep.url }}" target="_blank">MP3</a>
+          </div>
+          <div class="ep-controls">
+            <span class="ep-date-label">Date:</span>
+            <input type="date" class="ep-date-input"
+                   value="{{ ep.upload_date[:4] ~ '-' ~ ep.upload_date[4:6] ~ '-' ~ ep.upload_date[6:8] if ep.upload_date and ep.upload_date|length == 8 else '' }}">
+            <button class="btn-sm btn-set-date" onclick="setDate('{{ ep.id }}', this)">Set date</button>
+            <button class="btn-sm btn-set-now" onclick="setNow('{{ ep.id }}', this)">Set to now</button>
+            <span class="ep-feedback" id="fb-{{ ep.id }}"></span>
+            <button class="btn-sm btn-delete" onclick="deleteEpisode('{{ ep.id }}', '{{ ep.title | replace("'", "\\'") }}', this)">Delete</button>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty" id="empty-msg">No episodes yet. Paste a URL above to add one.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    function showToast(msg, isErr) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.borderColor = isErr ? "#7f1d1d" : "#334155";
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2800);
+    }
+
+    function showFeedback(id, msg, isErr) {
+      const fb = document.getElementById("fb-" + id);
+      if (!fb) return;
+      fb.textContent = msg;
+      fb.className = "ep-feedback visible" + (isErr ? " err" : "");
+      setTimeout(() => { fb.className = "ep-feedback"; }, 2500);
+    }
+
+    async function deleteEpisode(id, title, btn) {
+      if (!confirm(`Delete "${title}"?\n\nThis will remove the MP3 from disk and the RSS feed.`)) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/episode/${id}`, { method: "DELETE", credentials: "same-origin" });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Delete failed");
+
+        // Remove the row from the DOM
+        const row = document.getElementById("ep-" + id);
+        if (row) row.remove();
+
+        // Update count
+        const countEl = document.getElementById("ep-count");
+        if (countEl) countEl.textContent = data.count;
+
+        // Show empty message if no episodes remain
+        if (data.count === 0) {
+          const list = document.getElementById("episode-list");
+          if (list) {
+            list.innerHTML = '';
+            list.insertAdjacentHTML("afterend", '<p class="empty" id="empty-msg">No episodes yet. Paste a URL above to add one.</p>');
+          }
+        }
+        showToast(`"${title}" deleted.`);
+      } catch (e) {
+        btn.disabled = false;
+        showToast(e.message, true);
+      }
+    }
+
+    async function setNow(id, btn) {
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/episode/${id}/date`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ upload_date: "now" }),
+          credentials: "same-origin",
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Update failed");
+
+        // Update the date input to today
+        const today = new Date().toISOString().slice(0, 10);
+        const row = document.getElementById("ep-" + id);
+        if (row) row.querySelector(".ep-date-input").value = today;
+
+        showFeedback(id, "Updated");
+        showToast("Date set to now. Feed reordered.");
+      } catch (e) {
+        showFeedback(id, e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function setDate(id, btn) {
+      const row = document.getElementById("ep-" + id);
+      const input = row.querySelector(".ep-date-input");
+      const val = input.value; // "YYYY-MM-DD"
+      if (!val) { showFeedback(id, "Pick a date first", true); return; }
+      const yyyymmdd = val.replace(/-/g, "");
+
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/episode/${id}/date`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ upload_date: yyyymmdd }),
+          credentials: "same-origin",
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Update failed");
+        showFeedback(id, "Updated");
+        showToast("Date updated. Feed reordered.");
+      } catch (e) {
+        showFeedback(id, e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
